@@ -55,6 +55,12 @@ type (
 		VmSwapBytes           uint64
 		ProportionalBytes     uint64
 		ProportionalSwapBytes uint64
+		SharedClean           uint64
+		SharedDirty           uint64
+		PrivateClean          uint64
+		PrivateDirty          uint64
+		Referenced            uint64
+		Anonymous             uint64
 	}
 
 	// Filedesc describes a proc's file descriptor usage and soft limit.
@@ -513,6 +519,12 @@ func (p proc) GetMetrics() (Metrics, int, error) {
 		} else {
 			memory.ProportionalBytes = smaps.Pss
 			memory.ProportionalSwapBytes = smaps.SwapPss
+			memory.SharedClean = smaps.SharedClean
+			memory.SharedDirty = smaps.SharedDirty
+			memory.PrivateClean = smaps.PrivateClean
+			memory.PrivateDirty = smaps.PrivateDirty
+			memory.Referenced = smaps.Referenced
+			memory.Anonymous = smaps.Anonymous
 		}
 	}
 

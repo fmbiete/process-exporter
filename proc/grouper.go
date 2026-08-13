@@ -70,6 +70,12 @@ func groupadd(grp Group, ts Update) Group {
 	grp.Memory.VmSwapBytes += ts.Memory.VmSwapBytes
 	grp.Memory.ProportionalBytes += ts.Memory.ProportionalBytes
 	grp.Memory.ProportionalSwapBytes += ts.Memory.ProportionalSwapBytes
+	grp.Memory.SharedClean += ts.Memory.SharedClean
+	grp.Memory.SharedDirty += ts.Memory.SharedDirty
+	grp.Memory.PrivateClean += ts.Memory.PrivateClean
+	grp.Memory.PrivateDirty += ts.Memory.PrivateDirty
+	grp.Memory.Referenced += ts.Memory.Referenced
+	grp.Memory.Anonymous += ts.Memory.Anonymous
 	if ts.Filedesc.Open != -1 {
 		grp.OpenFDs += uint64(ts.Filedesc.Open)
 	}
