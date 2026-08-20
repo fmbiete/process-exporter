@@ -21,4 +21,11 @@ type (
 		MatchAndName(ProcAttributes) (bool, string)
 		fmt.Stringer
 	}
+
+	// MatchNamerWithSMaps extends MatchNamer with per-match smaps collection
+	// behavior.
+	MatchNamerWithSMaps interface {
+		MatchNamer
+		MatchAndNameAndSMaps(ProcAttributes) (bool, string, bool)
+	}
 )

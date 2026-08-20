@@ -6,7 +6,23 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
+	common "github.com/ncabatoff/process-exporter"
 )
+
+type smapsNamer struct{}
+
+func (n smapsNamer) String() string { return "smapsNamer" }
+
+func (n smapsNamer) MatchAndName(nacl common.ProcAttributes) (bool, string) {
+	return nacl.Name == "match", "group"
+}
+
+func (n smapsNamer) MatchAndNameAndSMaps(nacl common.ProcAttributes) (bool, string, bool) {
+	if nacl.Name == "match" {
+		return true, "group", true
+	}
+	return false, "", false
+}
 
 // Verify that the tracker finds and tracks or ignores procs based on the
 // namer, and that it can distinguish between two procs with the same pid
@@ -99,16 +115,16 @@ func TestTrackerMetrics(t *testing.T) {
 		want Update
 	}{
 		{
-			piinfost(p, n, Counts{1, 2, 3, 4, 5, 6, 0, 0}, Memory{7, 8, 0, 0, 0},
+			piinfost(p, n, Counts{1, 2, 3, 4, 5, 6, 0, 0}, Memory{ResidentBytes: 7, VirtualBytes: 8},
 				Filedesc{1, 10}, 9, States{Sleeping: 1}),
-			Update{n, Delta{}, Memory{7, 8, 0, 0, 0}, Filedesc{1, 10}, tm,
-				9, States{Sleeping: 1}, msi{}, nil},
+			Update{GroupName: n, Latest: Delta{}, Memory: Memory{ResidentBytes: 7, VirtualBytes: 8}, GatherSMaps: false, Filedesc: Filedesc{1, 10}, Start: tm,
+				NumThreads: 9, States: States{Sleeping: 1}, Wchans: msi{}},
 		},
 		{
-			piinfost(p, n, Counts{2, 3, 4, 5, 6, 7, 0, 0}, Memory{1, 2, 0, 0, 0},
+			piinfost(p, n, Counts{2, 3, 4, 5, 6, 7, 0, 0}, Memory{ResidentBytes: 1, VirtualBytes: 2},
 				Filedesc{2, 20}, 1, States{Running: 1}),
-			Update{n, Delta{1, 1, 1, 1, 1, 1, 0, 0}, Memory{1, 2, 0, 0, 0},
-				Filedesc{2, 20}, tm, 1, States{Running: 1}, msi{}, nil},
+			Update{GroupName: n, Latest: Delta{1, 1, 1, 1, 1, 1, 0, 0}, Memory: Memory{ResidentBytes: 1, VirtualBytes: 2},
+				GatherSMaps: false, Filedesc: Filedesc{2, 20}, Start: tm, NumThreads: 1, States: States{Running: 1}, Wchans: msi{}},
 		},
 	}
 	tr := NewTracker(newNamer(n), false, false, 0, false)
@@ -131,14 +147,14 @@ func TestTrackerThreads(t *testing.T) {
 	}{
 		{
 			piinfo(p, n, Counts{}, Memory{}, Filedesc{1, 1}, 1),
-			Update{n, Delta{}, Memory{}, Filedesc{1, 1}, tm, 1, States{}, msi{}, nil},
+			Update{GroupName: n, Filedesc: Filedesc{1, 1}, Start: tm, NumThreads: 1, Wchans: msi{}},
 		}, {
 			piinfot(p, n, Counts{}, Memory{}, Filedesc{1, 1}, []Thread{
 				{ThreadID(ID{p, 0}), "t1", Counts{1, 2, 3, 4, 5, 6, 0, 0}, "", States{}},
 				{ThreadID(ID{p + 1, 0}), "t2", Counts{1, 1, 1, 1, 1, 1, 0, 0}, "", States{}},
 			}),
-			Update{n, Delta{}, Memory{}, Filedesc{1, 1}, tm, 2, States{}, msi{},
-				[]ThreadUpdate{
+			Update{GroupName: n, Filedesc: Filedesc{1, 1}, Start: tm, NumThreads: 2, Wchans: msi{},
+				Threads: []ThreadUpdate{
 					{"t1", Delta{}},
 					{"t2", Delta{}},
 				},
@@ -149,8 +165,8 @@ func TestTrackerThreads(t *testing.T) {
 				{ThreadID(ID{p + 1, 0}), "t2", Counts{2, 2, 2, 2, 2, 2, 0, 0}, "", States{}},
 				{ThreadID(ID{p + 2, 0}), "t2", Counts{1, 1, 1, 1, 1, 1, 0, 0}, "", States{}},
 			}),
-			Update{n, Delta{}, Memory{}, Filedesc{1, 1}, tm, 3, States{}, msi{},
-				[]ThreadUpdate{
+			Update{GroupName: n, Filedesc: Filedesc{1, 1}, Start: tm, NumThreads: 3, Wchans: msi{},
+				Threads: []ThreadUpdate{
 					{"t1", Delta{1, 1, 1, 1, 1, 1, 0, 0}},
 					{"t2", Delta{1, 1, 1, 1, 1, 1, 0, 0}},
 					{"t2", Delta{}},
@@ -161,14 +177,15 @@ func TestTrackerThreads(t *testing.T) {
 				{ThreadID(ID{p, 0}), "t1", Counts{2, 3, 4, 5, 6, 7, 0, 0}, "", States{}},
 				{ThreadID(ID{p + 2, 0}), "t2", Counts{1, 2, 3, 4, 5, 6, 0, 0}, "", States{}},
 			}),
-			Update{n, Delta{}, Memory{}, Filedesc{1, 1}, tm, 2, States{}, msi{},
-				[]ThreadUpdate{
+			Update{GroupName: n, Filedesc: Filedesc{1, 1}, Start: tm, NumThreads: 2, Wchans: msi{},
+				Threads: []ThreadUpdate{
 					{"t1", Delta{}},
 					{"t2", Delta{0, 1, 2, 3, 4, 5, 0, 0}},
 				},
 			},
 		},
 	}
+
 	tr := NewTracker(newNamer(n), false, false, 0, false)
 
 	opts := cmpopts.SortSlices(lessThreadUpdate)
@@ -178,5 +195,23 @@ func TestTrackerThreads(t *testing.T) {
 		if diff := cmp.Diff(got, []Update{tc.want}, opts); diff != "" {
 			t.Errorf("%d: update differs: (-got +want)\n%s, %v, %v", i, diff, got[0].Threads, tc.want.Threads)
 		}
+	}
+}
+
+func TestTrackerGatherSMapsInheritance(t *testing.T) {
+	parent := newProcParent(1, "match", 0)
+	child := newProcParent(2, "other", 1)
+
+	tr := NewTracker(smapsNamer{}, true, false, 0, false)
+	_, got, err := tr.Update(procInfoIter(parent, child))
+	noerr(t, err)
+
+	opts := cmpopts.SortSlices(lessUpdateGroupName)
+	want := []Update{
+		{GroupName: "group", GatherSMaps: true, Start: time.Unix(0, 0).UTC(), Wchans: msi{}},
+		{GroupName: "group", GatherSMaps: true, Start: time.Unix(0, 0).UTC(), Wchans: msi{}},
+	}
+	if diff := cmp.Diff(got, want, opts); diff != "" {
+		t.Fatalf("update differs: (-got +want)\n%s", diff)
 	}
 }

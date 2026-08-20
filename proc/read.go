@@ -127,7 +127,7 @@ type (
 		// GetMetrics() returns various metrics read from files under /proc/<pid>/.
 		// It returns an error on complete failure.  Otherwise, it returns metrics
 		// and 0 on complete success, 1 if some (like I/O) couldn't be read.
-		GetMetrics() (Metrics, int, error)
+		GetMetrics(gatherSMaps bool) (Metrics, int, error)
 		GetStates() (States, error)
 		GetWchan() (string, error)
 		GetCounts() (Counts, int, error)
@@ -197,10 +197,9 @@ type (
 	// FS implements Source.
 	FS struct {
 		procfs.FS
-		BootTime    uint64
-		MountPoint  string
-		GatherSMaps bool
-		debug       bool
+		BootTime   uint64
+		MountPoint string
+		debug      bool
 	}
 )
 
@@ -266,7 +265,7 @@ func (p IDInfo) GetCounts() (Counts, int, error) {
 }
 
 // GetMetrics implements Proc.
-func (p IDInfo) GetMetrics() (Metrics, int, error) {
+func (p IDInfo) GetMetrics(gatherSMaps bool) (Metrics, int, error) {
 	return p.Metrics, 0, nil
 }
 
@@ -472,7 +471,7 @@ func (p proc) GetStates() (States, error) {
 
 // GetMetrics returns the current metrics for the proc.  The results are
 // not cached.
-func (p proc) GetMetrics() (Metrics, int, error) {
+func (p proc) GetMetrics(gatherSMaps bool) (Metrics, int, error) {
 	counts, softerrors, err := p.GetCounts()
 	if err != nil {
 		return Metrics{}, 0, err
@@ -512,7 +511,7 @@ func (p proc) GetMetrics() (Metrics, int, error) {
 		VmSwapBytes:   uint64(status.VmSwap),
 	}
 
-	if p.proccache.fs.GatherSMaps {
+	if gatherSMaps {
 		smaps, err := p.Proc.ProcSMapsRollup()
 		if err != nil {
 			softerrors |= 1
@@ -604,7 +603,7 @@ func NewFS(mountPoint string, debug bool) (*FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &FS{fs, stat.BootTime, mountPoint, false, debug}, nil
+	return &FS{fs, stat.BootTime, mountPoint, debug}, nil
 }
 
 func (fs *FS) threadFs(pid int) (*FS, error) {
@@ -613,7 +612,7 @@ func (fs *FS) threadFs(pid int) (*FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &FS{tfs, fs.BootTime, mountPoint, fs.GatherSMaps, false}, nil
+	return &FS{tfs, fs.BootTime, mountPoint, false}, nil
 }
 
 // AllProcs implements Source.

@@ -47,6 +47,7 @@ type (
 	matchNamer struct {
 		andMatcher
 		templateNamer
+		gatherSMaps bool
 	}
 
 	templateParams struct {
@@ -82,12 +83,32 @@ func (f FirstMatcher) String() string {
 }
 
 func (f FirstMatcher) MatchAndName(nacl common.ProcAttributes) (bool, string) {
+	matched, name, _ := f.MatchAndNameAndSMaps(nacl)
+	return matched, name
+}
+
+func (f FirstMatcher) MatchAndNameAndSMaps(nacl common.ProcAttributes) (bool, string, bool) {
 	for _, m := range f.matchers {
+		if matcher, ok := m.(common.MatchNamerWithSMaps); ok {
+			if matched, name, gatherSMaps := matcher.MatchAndNameAndSMaps(nacl); matched {
+				return true, name, gatherSMaps
+			}
+			continue
+		}
 		if matched, name := m.MatchAndName(nacl); matched {
-			return true, name
+			return true, name, false
 		}
 	}
-	return false, ""
+	return false, "", false
+}
+
+func (f FirstMatcher) HasGatherSMaps() bool {
+	for _, m := range f.matchers {
+		if matcher, ok := m.(*matchNamer); ok && matcher.gatherSMaps {
+			return true
+		}
+	}
+	return false
 }
 
 func (m *matchNamer) String() string {
@@ -126,6 +147,14 @@ func (m *matchNamer) MatchAndName(nacl common.ProcAttributes) (bool, string) {
 		StartTime: nacl.StartTime,
 	})
 	return true, buf.String()
+}
+
+func (m *matchNamer) MatchAndNameAndSMaps(nacl common.ProcAttributes) (bool, string, bool) {
+	matched, name := m.MatchAndName(nacl)
+	if !matched {
+		return false, "", false
+	}
+	return true, name, m.gatherSMaps
 }
 
 func (m *commMatcher) Match(nacl common.ProcAttributes) bool {
@@ -205,6 +234,7 @@ type MatcherGroup struct {
 	CommRules    []string `yaml:"comm"`
 	ExeRules     []string `yaml:"exe"`
 	CmdlineRules []string `yaml:"cmdline"`
+	GatherSMaps  bool     `yaml:"gather_smaps"`
 }
 
 type MatcherRules []MatcherGroup
@@ -261,7 +291,11 @@ func (r MatcherRules) ToConfig() (*Config, error) {
 			return nil, fmt.Errorf("bad name template %q: %v", nametmpl, err)
 		}
 
-		matchNamer := &matchNamer{matchers, templateNamer{tmpl}}
+		matchNamer := &matchNamer{
+			andMatcher:    matchers,
+			templateNamer: templateNamer{tmpl},
+			gatherSMaps:   matcher.GatherSMaps,
+		}
 		cfg.MatchNamers.matchers = append(cfg.MatchNamers.matchers, matchNamer)
 	}
 

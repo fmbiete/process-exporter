@@ -60,8 +60,9 @@ type (
 		// lastaccum is the increment to the counters seen in the last update.
 		lastaccum Delta
 		// groupName is the tag for this proc given by the namer.
-		groupName string
-		threads   map[ThreadID]trackedThread
+		groupName   string
+		gatherSMaps bool
+		threads     map[ThreadID]trackedThread
 	}
 
 	// ThreadUpdate describes what's changed for a thread since the last cycle.
@@ -80,6 +81,8 @@ type (
 		Latest Delta
 		// Memory is the current memory usage.
 		Memory
+		// GatherSMaps indicates whether smaps metrics should be read for this process.
+		GatherSMaps bool
 		// Filedesc is the current fd usage/limit.
 		Filedesc
 		// Start is the time the process started.
@@ -117,14 +120,15 @@ func lessCounts(x, y Counts) bool { return seq.Compare(x, y) < 0 }
 
 func (tp *trackedProc) getUpdate() Update {
 	u := Update{
-		GroupName:  tp.groupName,
-		Latest:     tp.lastaccum,
-		Memory:     tp.metrics.Memory,
-		Filedesc:   tp.metrics.Filedesc,
-		Start:      tp.static.StartTime,
-		NumThreads: tp.metrics.NumThreads,
-		States:     tp.metrics.States,
-		Wchans:     make(map[string]int),
+		GroupName:   tp.groupName,
+		Latest:      tp.lastaccum,
+		Memory:      tp.metrics.Memory,
+		GatherSMaps: tp.gatherSMaps,
+		Filedesc:    tp.metrics.Filedesc,
+		Start:       tp.static.StartTime,
+		NumThreads:  tp.metrics.NumThreads,
+		States:      tp.metrics.States,
+		Wchans:      make(map[string]int),
 	}
 	if tp.metrics.Wchan != "" {
 		u.Wchans[tp.metrics.Wchan] = 1
@@ -154,11 +158,20 @@ func NewTracker(namer common.MatchNamer, trackChildren bool, recheck bool, reche
 	}
 }
 
-func (t *Tracker) track(groupName string, idinfo IDInfo) {
+func (t *Tracker) matchAndNameAndSMaps(nacl common.ProcAttributes) (bool, string, bool) {
+	if namer, ok := t.namer.(common.MatchNamerWithSMaps); ok {
+		return namer.MatchAndNameAndSMaps(nacl)
+	}
+	matched, name := t.namer.MatchAndName(nacl)
+	return matched, name, false
+}
+
+func (t *Tracker) track(groupName string, gatherSMaps bool, idinfo IDInfo) {
 	tproc := trackedProc{
-		groupName: groupName,
-		static:    idinfo.Static,
-		metrics:   idinfo.Metrics,
+		groupName:   groupName,
+		gatherSMaps: gatherSMaps,
+		static:      idinfo.Static,
+		metrics:     idinfo.Metrics,
 	}
 	if len(idinfo.Threads) > 0 {
 		tproc.threads = make(map[ThreadID]trackedThread)
@@ -240,7 +253,31 @@ func (t *Tracker) handleProc(proc Proc, updateTime time.Time) (*IDInfo, CollectE
 		return nil, cerrs
 	}
 
-	metrics, softerrors, err := proc.GetMetrics()
+	var static Static
+	shouldGatherSMaps := false
+	if !known {
+		static, err = proc.GetStatic()
+		if err != nil {
+			if t.debug {
+				log.Printf("error reading static details for %+v: %v", procID, err)
+			}
+			return nil, cerrs
+		}
+		nacl := common.ProcAttributes{
+			Name:      static.Name,
+			Cmdline:   static.Cmdline,
+			Cgroups:   static.Cgroups,
+			Username:  t.lookupUid(static.EffectiveUID),
+			PID:       procID.Pid,
+			StartTime: static.StartTime,
+		}
+		wanted, _, gatherSMaps := t.matchAndNameAndSMaps(nacl)
+		shouldGatherSMaps = wanted && gatherSMaps
+	} else {
+		shouldGatherSMaps = last.gatherSMaps
+	}
+
+	metrics, softerrors, err := proc.GetMetrics(shouldGatherSMaps)
 	if err != nil {
 		if t.debug {
 			log.Printf("error reading metrics for %+v: %v", procID, err)
@@ -276,13 +313,6 @@ func (t *Tracker) handleProc(proc Proc, updateTime time.Time) (*IDInfo, CollectE
 	if known {
 		last.update(metrics, updateTime, &cerrs, threads)
 	} else {
-		static, err := proc.GetStatic()
-		if err != nil {
-			if t.debug {
-				log.Printf("error reading static details for %+v: %v", procID, err)
-			}
-			return nil, cerrs
-		}
 		newProc = &IDInfo{procID, static, metrics, threads}
 		if t.debug {
 			log.Printf("found new proc: %s", newProc)
@@ -344,7 +374,7 @@ func (t *Tracker) update(procs Iter) ([]IDInfo, CollectErrors, error) {
 // stopping at pid 1 or upon finding a parent that's already tracked
 // or ignored.  If we find a tracked parent track this one too; if not,
 // ignore this one.
-func (t *Tracker) checkAncestry(idinfo IDInfo, newprocs map[ID]IDInfo) string {
+func (t *Tracker) checkAncestry(idinfo IDInfo, newprocs map[ID]IDInfo) (string, bool) {
 	ppid := idinfo.ParentPid
 	pProcID := t.procIds[ppid]
 	if pProcID.Pid < 1 {
@@ -353,7 +383,7 @@ func (t *Tracker) checkAncestry(idinfo IDInfo, newprocs map[ID]IDInfo) string {
 		}
 		// Reached root of process tree without finding a tracked parent.
 		t.ignore(idinfo.ID, idinfo.Static.StartTime)
-		return ""
+		return "", false
 	}
 
 	// Is the parent already known to the tracker?
@@ -364,24 +394,24 @@ func (t *Tracker) checkAncestry(idinfo IDInfo, newprocs map[ID]IDInfo) string {
 					ptproc.groupName, pProcID, idinfo)
 			}
 			// We've found a tracked parent.
-			t.track(ptproc.groupName, idinfo)
-			return ptproc.groupName
+			t.track(ptproc.groupName, ptproc.gatherSMaps, idinfo)
+			return ptproc.groupName, ptproc.gatherSMaps
 		}
 		// We've found an untracked parent.
 		t.ignore(idinfo.ID, idinfo.Static.StartTime)
-		return ""
+		return "", false
 	}
 
 	// Is the parent another new process?
 	if pinfoid, ok := newprocs[pProcID]; ok {
-		if name := t.checkAncestry(pinfoid, newprocs); name != "" {
+		if name, gatherSMaps := t.checkAncestry(pinfoid, newprocs); name != "" {
 			if t.debug {
 				log.Printf("matched as %q because child of %+v: %+v",
 					name, pProcID, idinfo)
 			}
 			// We've found a tracked parent, which implies this entire lineage should be tracked.
-			t.track(name, idinfo)
-			return name
+			t.track(name, gatherSMaps, idinfo)
+			return name, gatherSMaps
 		}
 	}
 
@@ -390,7 +420,7 @@ func (t *Tracker) checkAncestry(idinfo IDInfo, newprocs map[ID]IDInfo) string {
 		log.Printf("ignoring unmatched proc with no matched parent: %+v", idinfo)
 	}
 	t.ignore(idinfo.ID, idinfo.Static.StartTime)
-	return ""
+	return "", false
 }
 
 func (t *Tracker) lookupUid(uid int) string {
@@ -435,12 +465,12 @@ func (t *Tracker) Update(iter Iter) (CollectErrors, []Update, error) {
 			PID:       idinfo.Pid,
 			StartTime: idinfo.StartTime,
 		}
-		wanted, gname := t.namer.MatchAndName(nacl)
+		wanted, gname, gatherSMaps := t.matchAndNameAndSMaps(nacl)
 		if wanted {
 			if t.debug {
 				log.Printf("matched as %q: %+v", gname, idinfo)
 			}
-			t.track(gname, idinfo)
+			t.track(gname, gatherSMaps, idinfo)
 		} else {
 			untracked[idinfo.ID] = idinfo
 		}

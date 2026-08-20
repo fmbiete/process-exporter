@@ -125,7 +125,7 @@ func TestAllProcs(t *testing.T) {
 		if static.ParentPid != os.Getppid() {
 			t.Errorf("got %d, want %d", static.ParentPid, os.Getppid())
 		}
-		metrics, _, err := procs.GetMetrics()
+		metrics, _, err := procs.GetMetrics(false)
 		noerr(t, err)
 		if metrics.ResidentBytes == 0 {
 			t.Errorf("got 0 bytes resident, want nonzero")

@@ -166,8 +166,6 @@ func main() {
 			"if a proc is tracked, track with it any children that aren't part of their own group")
 		threads = flag.Bool("threads", true,
 			"report on per-threadname metrics as well")
-		smaps = flag.Bool("gather-smaps", true,
-			"gather metrics from smaps file, which contains proportional resident memory size")
 		man = flag.Bool("man", false,
 			"print manual")
 		configPath = flag.String("config.path", "",
@@ -247,7 +245,6 @@ func main() {
 			ProcFSPath:        *procfsPath,
 			Children:          *children,
 			Threads:           *threads,
-			GatherSMaps:       *smaps,
 			Namer:             matchnamer,
 			Recheck:           *recheck,
 			RecheckTimeLimit:  *recheckTimeLimit,

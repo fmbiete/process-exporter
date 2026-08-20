@@ -140,6 +140,9 @@ Performance tip: give an exe or comm clause in addition to any cmdline
 clause, so you avoid executing the regexp when the executable name doesn't
 match.
 
+SMaps metrics are configured per matcher group with an optional
+`gather_smaps` boolean (default `false`).
+
 ```
 
 process_names:
@@ -162,6 +165,7 @@ process_names:
     - /usr/local/bin/process-exporter
     cmdline:
     - -config.path\s+(?P<Cfgfile>\S+)
+    gather_smaps: true
 
 ```
 
@@ -275,7 +279,7 @@ Number of bytes of memory used.  The extra label `memtype` can have three values
 
 *swapped*: Field VmSwap from /proc/[pid]/status, translated from KB to bytes.
 
-If gathering smaps file is enabled, two additional values for `memtype` are added:
+If `gather_smaps: true` is set on any matching group, two additional values for `memtype` are added:
 
 *proportionalResident*: Sum of "Pss" fields from /proc/[pid]/smaps, whose doc says:
 

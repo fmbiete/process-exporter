@@ -20,7 +20,7 @@ func procinfo(p Proc) (IDInfo, error) {
 	if err != nil {
 		return IDInfo{}, err
 	}
-	metrics, _, err := p.GetMetrics()
+	metrics, _, err := p.GetMetrics(false)
 	if err != nil {
 		return IDInfo{}, err
 	}

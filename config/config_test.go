@@ -79,6 +79,7 @@ process_names:
 		Cmdline: []string{"/usr/local/bin/prometheus"},
 		PID:     23,
 	}
+
 	found, name = cfg.MatchNamers.matchers[1].MatchAndName(pm)
 	c.Check(found, Equals, true)
 	c.Check(name, Equals, "/usr/local/bin/prometheus:23")
@@ -92,4 +93,30 @@ process_names:
 	found, name = cfg.MatchNamers.matchers[2].MatchAndName(cat)
 	c.Check(found, Equals, true)
 	c.Check(name, Equals, now.String())
+}
+
+func (s MySuite) TestConfigGatherSMaps(c *C) {
+	yml := `
+process_names:
+  - exe:
+    - bash
+  - exe:
+    - sh
+    gather_smaps: true
+`
+	cfg, err := GetConfig(yml, false)
+	c.Assert(err, IsNil)
+
+	matcher, ok := interface{}(cfg.MatchNamers).(common.MatchNamerWithSMaps)
+	c.Assert(ok, Equals, true)
+
+	bash := common.ProcAttributes{Name: "bash", Cmdline: []string{"/bin/bash"}}
+	found, _, gatherSMaps := matcher.MatchAndNameAndSMaps(bash)
+	c.Check(found, Equals, true)
+	c.Check(gatherSMaps, Equals, false)
+
+	sh := common.ProcAttributes{Name: "sh", Cmdline: []string{"/bin/sh"}}
+	found, _, gatherSMaps = matcher.MatchAndNameAndSMaps(sh)
+	c.Check(found, Equals, true)
+	c.Check(gatherSMaps, Equals, true)
 }
