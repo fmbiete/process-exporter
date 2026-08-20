@@ -496,7 +496,7 @@ func (p proc) GetMetrics() (Metrics, int, error) {
 		softerrors |= 1
 	}
 
-	limits, err := p.Proc.NewLimits()
+	limits, err := p.Limits()
 	if err != nil {
 		return Metrics{}, 0, err
 	}
