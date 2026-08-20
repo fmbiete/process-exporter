@@ -159,7 +159,6 @@ type (
 		ProcFSPath        string
 		Children          bool
 		Threads           bool
-		GatherSMaps       bool
 		Namer             common.MatchNamer
 		Recheck           bool
 		RecheckTimeLimit  time.Duration
@@ -186,13 +185,16 @@ func NewProcessCollector(options ProcessCollectorOption) (*NamedProcessCollector
 		return nil, err
 	}
 
-	fs.GatherSMaps = options.GatherSMaps
+	smaps := false
+	if namer, ok := options.Namer.(interface{ HasGatherSMaps() bool }); ok {
+		smaps = namer.HasGatherSMaps()
+	}
 	p := &NamedProcessCollector{
 		scrapeChan: make(chan scrapeRequest),
 		Grouper:    proc.NewGrouper(options.Namer, options.Children, options.Threads, options.Recheck, options.RecheckTimeLimit, options.Debug, options.RemoveEmptyGroups),
 		source:     fs,
 		threads:    options.Threads,
-		smaps:      options.GatherSMaps,
+		smaps:      smaps,
 		debug:      options.Debug,
 	}
 

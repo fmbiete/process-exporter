@@ -45,30 +45,30 @@ func TestGrouperBasic(t *testing.T) {
 	}{
 		{
 			[]IDInfo{
-				piinfost(p1, n1, Counts{1, 2, 3, 4, 5, 6, 0, 0}, Memory{7, 8, 0, 0, 0},
+				piinfost(p1, n1, Counts{1, 2, 3, 4, 5, 6, 0, 0}, Memory{ResidentBytes: 7, VirtualBytes: 8, VmSwapBytes: 0},
 					Filedesc{4, 400}, 2, States{Other: 1}),
-				piinfost(p2, n2, Counts{2, 3, 4, 5, 6, 7, 0, 0}, Memory{8, 9, 0, 0, 0},
+				piinfost(p2, n2, Counts{2, 3, 4, 5, 6, 7, 0, 0}, Memory{ResidentBytes: 8, VirtualBytes: 9, VmSwapBytes: 0},
 					Filedesc{40, 400}, 3, States{Waiting: 1}),
 			},
 			GroupByName{
-				"g1": Group{Counts{}, States{Other: 1}, msi{}, 1, Memory{7, 8, 0, 0, 0}, starttime,
-					4, 0.01, 2, nil},
-				"g2": Group{Counts{}, States{Waiting: 1}, msi{}, 1, Memory{8, 9, 0, 0, 0}, starttime,
-					40, 0.1, 3, nil},
+				"g1": Group{Counts: Counts{}, States: States{Other: 1}, Wchans: msi{}, Procs: 1, Memory: Memory{ResidentBytes: 7, VirtualBytes: 8}, OldestStartTime: starttime,
+					OpenFDs: 4, WorstFDratio: 0.01, NumThreads: 2},
+				"g2": Group{Counts: Counts{}, States: States{Waiting: 1}, Wchans: msi{}, Procs: 1, Memory: Memory{ResidentBytes: 8, VirtualBytes: 9}, OldestStartTime: starttime,
+					OpenFDs: 40, WorstFDratio: 0.1, NumThreads: 3},
 			},
 		},
 		{
 			[]IDInfo{
 				piinfost(p1, n1, Counts{2, 3, 4, 5, 6, 7, 0, 0},
-					Memory{6, 7, 0, 0, 0}, Filedesc{100, 400}, 4, States{Zombie: 1}),
+					Memory{ResidentBytes: 6, VirtualBytes: 7, VmSwapBytes: 0}, Filedesc{100, 400}, 4, States{Zombie: 1}),
 				piinfost(p2, n2, Counts{4, 5, 6, 7, 8, 9, 0, 0},
-					Memory{9, 8, 0, 0, 0}, Filedesc{400, 400}, 2, States{Running: 1}),
+					Memory{ResidentBytes: 9, VirtualBytes: 8, VmSwapBytes: 0}, Filedesc{400, 400}, 2, States{Running: 1}),
 			},
 			GroupByName{
-				"g1": Group{Counts{1, 1, 1, 1, 1, 1, 0, 0}, States{Zombie: 1}, msi{}, 1,
-					Memory{6, 7, 0, 0, 0}, starttime, 100, 0.25, 4, nil},
-				"g2": Group{Counts{2, 2, 2, 2, 2, 2, 0, 0}, States{Running: 1}, msi{}, 1,
-					Memory{9, 8, 0, 0, 0}, starttime, 400, 1, 2, nil},
+				"g1": Group{Counts: Counts{1, 1, 1, 1, 1, 1, 0, 0}, States: States{Zombie: 1}, Wchans: msi{}, Procs: 1,
+					Memory: Memory{ResidentBytes: 6, VirtualBytes: 7}, OldestStartTime: starttime, OpenFDs: 100, WorstFDratio: 0.25, NumThreads: 4},
+				"g2": Group{Counts: Counts{2, 2, 2, 2, 2, 2, 0, 0}, States: States{Running: 1}, Wchans: msi{}, Procs: 1,
+					Memory: Memory{ResidentBytes: 9, VirtualBytes: 8}, OldestStartTime: starttime, OpenFDs: 400, WorstFDratio: 1, NumThreads: 2},
 			},
 		},
 	}
@@ -95,10 +95,10 @@ func TestGrouperProcJoin(t *testing.T) {
 	}{
 		{
 			[]IDInfo{
-				piinfo(p1, n1, Counts{1, 2, 3, 4, 5, 6, 0, 0}, Memory{3, 4, 0, 0, 0}, Filedesc{4, 400}, 2),
+				piinfo(p1, n1, Counts{1, 2, 3, 4, 5, 6, 0, 0}, Memory{ResidentBytes: 3, VirtualBytes: 4, VmSwapBytes: 0}, Filedesc{4, 400}, 2),
 			},
 			GroupByName{
-				"g1": Group{Counts{}, States{}, msi{}, 1, Memory{3, 4, 0, 0, 0}, starttime, 4, 0.01, 2, nil},
+				"g1": Group{Counts: Counts{}, States: States{}, Wchans: msi{}, Procs: 1, Memory: Memory{ResidentBytes: 3, VirtualBytes: 4}, OldestStartTime: starttime, OpenFDs: 4, WorstFDratio: 0.01, NumThreads: 2},
 			},
 		}, {
 			// The counts for pid2 won't be factored into the total yet because we only add
@@ -106,24 +106,24 @@ func TestGrouperProcJoin(t *testing.T) {
 			// affected though.
 			[]IDInfo{
 				piinfost(p1, n1, Counts{3, 4, 5, 6, 7, 8, 0, 0},
-					Memory{3, 4, 0, 0, 0}, Filedesc{4, 400}, 2, States{Running: 1}),
+					Memory{ResidentBytes: 3, VirtualBytes: 4, VmSwapBytes: 0}, Filedesc{4, 400}, 2, States{Running: 1}),
 				piinfost(p2, n2, Counts{1, 1, 1, 1, 1, 1, 0, 0},
-					Memory{1, 2, 0, 0, 0}, Filedesc{40, 400}, 3, States{Sleeping: 1}),
+					Memory{ResidentBytes: 1, VirtualBytes: 2, VmSwapBytes: 0}, Filedesc{40, 400}, 3, States{Sleeping: 1}),
 			},
 			GroupByName{
-				"g1": Group{Counts{2, 2, 2, 2, 2, 2, 0, 0}, States{Running: 1, Sleeping: 1}, msi{}, 2,
-					Memory{4, 6, 0, 0, 0}, starttime, 44, 0.1, 5, nil},
+				"g1": Group{Counts: Counts{2, 2, 2, 2, 2, 2, 0, 0}, States: States{Running: 1, Sleeping: 1}, Wchans: msi{}, Procs: 2,
+					Memory: Memory{ResidentBytes: 4, VirtualBytes: 6}, OldestStartTime: starttime, OpenFDs: 44, WorstFDratio: 0.1, NumThreads: 5},
 			},
 		}, {
 			[]IDInfo{
 				piinfost(p1, n1, Counts{4, 5, 6, 7, 8, 9, 0, 0},
-					Memory{1, 5, 0, 0, 0}, Filedesc{4, 400}, 2, States{Running: 1}),
+					Memory{ResidentBytes: 1, VirtualBytes: 5, VmSwapBytes: 0}, Filedesc{4, 400}, 2, States{Running: 1}),
 				piinfost(p2, n2, Counts{2, 2, 2, 2, 2, 2, 0, 0},
-					Memory{2, 4, 0, 0, 0}, Filedesc{40, 400}, 3, States{Running: 1}),
+					Memory{ResidentBytes: 2, VirtualBytes: 4, VmSwapBytes: 0}, Filedesc{40, 400}, 3, States{Running: 1}),
 			},
 			GroupByName{
-				"g1": Group{Counts{4, 4, 4, 4, 4, 4, 0, 0}, States{Running: 2}, msi{}, 2,
-					Memory{3, 9, 0, 0, 0}, starttime, 44, 0.1, 5, nil},
+				"g1": Group{Counts: Counts{4, 4, 4, 4, 4, 4, 0, 0}, States: States{Running: 2}, Wchans: msi{}, Procs: 2,
+					Memory: Memory{ResidentBytes: 3, VirtualBytes: 9}, OldestStartTime: starttime, OpenFDs: 44, WorstFDratio: 0.1, NumThreads: 5},
 			},
 		},
 	}
@@ -150,23 +150,23 @@ func TestGrouperNonDecreasing(t *testing.T) {
 	}{
 		{
 			[]IDInfo{
-				piinfo(p1, n1, Counts{3, 4, 5, 6, 7, 8, 0, 0}, Memory{3, 4, 0, 0, 0}, Filedesc{4, 400}, 2),
-				piinfo(p2, n2, Counts{1, 1, 1, 1, 1, 1, 0, 0}, Memory{1, 2, 0, 0, 0}, Filedesc{40, 400}, 3),
+				piinfo(p1, n1, Counts{3, 4, 5, 6, 7, 8, 0, 0}, Memory{ResidentBytes: 3, VirtualBytes: 4, VmSwapBytes: 0}, Filedesc{4, 400}, 2),
+				piinfo(p2, n2, Counts{1, 1, 1, 1, 1, 1, 0, 0}, Memory{ResidentBytes: 1, VirtualBytes: 2, VmSwapBytes: 0}, Filedesc{40, 400}, 3),
 			},
 			GroupByName{
-				"g1": Group{Counts{}, States{}, msi{}, 2, Memory{4, 6, 0, 0, 0}, starttime, 44, 0.1, 5, nil},
+				"g1": Group{Counts: Counts{}, States: States{}, Wchans: msi{}, Procs: 2, Memory: Memory{ResidentBytes: 4, VirtualBytes: 6}, OldestStartTime: starttime, OpenFDs: 44, WorstFDratio: 0.1, NumThreads: 5},
 			},
 		}, {
 			[]IDInfo{
-				piinfo(p1, n1, Counts{4, 5, 6, 7, 8, 9, 0, 0}, Memory{1, 5, 0, 0, 0}, Filedesc{4, 400}, 2),
+				piinfo(p1, n1, Counts{4, 5, 6, 7, 8, 9, 0, 0}, Memory{ResidentBytes: 1, VirtualBytes: 5, VmSwapBytes: 0}, Filedesc{4, 400}, 2),
 			},
 			GroupByName{
-				"g1": Group{Counts{1, 1, 1, 1, 1, 1, 0, 0}, States{}, msi{}, 1, Memory{1, 5, 0, 0, 0}, starttime, 4, 0.01, 2, nil},
+				"g1": Group{Counts: Counts{1, 1, 1, 1, 1, 1, 0, 0}, States: States{}, Wchans: msi{}, Procs: 1, Memory: Memory{ResidentBytes: 1, VirtualBytes: 5}, OldestStartTime: starttime, OpenFDs: 4, WorstFDratio: 0.01, NumThreads: 2},
 			},
 		}, {
 			[]IDInfo{},
 			GroupByName{
-				"g1": Group{Counts{1, 1, 1, 1, 1, 1, 0, 0}, States{}, nil, 0, Memory{}, time.Time{}, 0, 0, 0, nil},
+				"g1": Group{Counts: Counts{1, 1, 1, 1, 1, 1, 0, 0}, States: States{}, Wchans: nil, Procs: 0, Memory: Memory{}, OldestStartTime: time.Time{}},
 			},
 		},
 	}
@@ -193,19 +193,19 @@ func TestGrouperRemoveEmptyGroups(t *testing.T) {
 	}{
 		{
 			[]IDInfo{
-				piinfo(p1, n1, Counts{3, 4, 5, 6, 7, 8, 0, 0}, Memory{3, 4, 0, 0, 0}, Filedesc{4, 400}, 2),
-				piinfo(p2, n2, Counts{1, 1, 1, 1, 1, 1, 0, 0}, Memory{1, 2, 0, 0, 0}, Filedesc{40, 400}, 3),
+				piinfo(p1, n1, Counts{3, 4, 5, 6, 7, 8, 0, 0}, Memory{ResidentBytes: 3, VirtualBytes: 4, VmSwapBytes: 0}, Filedesc{4, 400}, 2),
+				piinfo(p2, n2, Counts{1, 1, 1, 1, 1, 1, 0, 0}, Memory{ResidentBytes: 1, VirtualBytes: 2, VmSwapBytes: 0}, Filedesc{40, 400}, 3),
 			},
 			GroupByName{
-				n1: Group{Counts{}, States{}, msi{}, 1, Memory{3, 4, 0, 0, 0}, starttime, 4, 0.01, 2, nil},
-				n2: Group{Counts{}, States{}, msi{}, 1, Memory{1, 2, 0, 0, 0}, starttime, 40, 0.1, 3, nil},
+				n1: Group{Counts: Counts{}, States: States{}, Wchans: msi{}, Procs: 1, Memory: Memory{ResidentBytes: 3, VirtualBytes: 4}, OldestStartTime: starttime, OpenFDs: 4, WorstFDratio: 0.01, NumThreads: 2},
+				n2: Group{Counts: Counts{}, States: States{}, Wchans: msi{}, Procs: 1, Memory: Memory{ResidentBytes: 1, VirtualBytes: 2}, OldestStartTime: starttime, OpenFDs: 40, WorstFDratio: 0.1, NumThreads: 3},
 			},
 		}, {
 			[]IDInfo{
-				piinfo(p1, n1, Counts{4, 5, 6, 7, 8, 9, 0, 0}, Memory{1, 5, 0, 0, 0}, Filedesc{4, 400}, 2),
+				piinfo(p1, n1, Counts{4, 5, 6, 7, 8, 9, 0, 0}, Memory{ResidentBytes: 1, VirtualBytes: 5, VmSwapBytes: 0}, Filedesc{4, 400}, 2),
 			},
 			GroupByName{
-				n1: Group{Counts{1, 1, 1, 1, 1, 1, 0, 0}, States{}, msi{}, 1, Memory{1, 5, 0, 0, 0}, starttime, 4, 0.01, 2, nil},
+				n1: Group{Counts: Counts{1, 1, 1, 1, 1, 1, 0, 0}, States: States{}, Wchans: msi{}, Procs: 1, Memory: Memory{ResidentBytes: 1, VirtualBytes: 5}, OldestStartTime: starttime, OpenFDs: 4, WorstFDratio: 0.01, NumThreads: 2},
 			},
 		}, {
 			[]IDInfo{},
@@ -235,9 +235,9 @@ func TestGrouperThreads(t *testing.T) {
 				{ThreadID(ID{p + 1, 0}), "t2", Counts{1, 1, 1, 1, 1, 1, 0, 0}, "", States{}},
 			}),
 			GroupByName{
-				"g1": Group{Counts{}, States{}, msi{}, 1, Memory{}, tm, 1, 1, 2, []Threads{
-					Threads{"t1", 1, Counts{}},
-					Threads{"t2", 1, Counts{}},
+				"g1": Group{Counts: Counts{}, States: States{}, Wchans: msi{}, Procs: 1, Memory: Memory{}, OldestStartTime: tm, OpenFDs: 1, WorstFDratio: 1, NumThreads: 2, Threads: []Threads{
+					{Name: "t1", NumThreads: 1, Counts: Counts{}},
+					{Name: "t2", NumThreads: 1, Counts: Counts{}},
 				}},
 			},
 		}, {
@@ -247,9 +247,9 @@ func TestGrouperThreads(t *testing.T) {
 				{ThreadID(ID{p + 2, 0}), "t2", Counts{1, 1, 1, 1, 1, 1, 0, 0}, "", States{}},
 			}),
 			GroupByName{
-				"g1": Group{Counts{}, States{}, msi{}, 1, Memory{}, tm, 1, 1, 3, []Threads{
-					Threads{"t1", 1, Counts{1, 1, 1, 1, 1, 1, 0, 0}},
-					Threads{"t2", 2, Counts{1, 1, 1, 1, 1, 1, 0, 0}},
+				"g1": Group{Counts: Counts{}, States: States{}, Wchans: msi{}, Procs: 1, Memory: Memory{}, OldestStartTime: tm, OpenFDs: 1, WorstFDratio: 1, NumThreads: 3, Threads: []Threads{
+					{Name: "t1", NumThreads: 1, Counts: Counts{1, 1, 1, 1, 1, 1, 0, 0}},
+					{Name: "t2", NumThreads: 2, Counts: Counts{1, 1, 1, 1, 1, 1, 0, 0}},
 				}},
 			},
 		}, {
@@ -258,8 +258,8 @@ func TestGrouperThreads(t *testing.T) {
 				{ThreadID(ID{p + 2, 0}), "t2", Counts{2, 3, 4, 5, 6, 7, 0, 0}, "", States{}},
 			}),
 			GroupByName{
-				"g1": Group{Counts{}, States{}, msi{}, 1, Memory{}, tm, 1, 1, 2, []Threads{
-					Threads{"t2", 2, Counts{4, 5, 6, 7, 8, 9, 0, 0}},
+				"g1": Group{Counts: Counts{}, States: States{}, Wchans: msi{}, Procs: 1, Memory: Memory{}, OldestStartTime: tm, OpenFDs: 1, WorstFDratio: 1, NumThreads: 2, Threads: []Threads{
+					{Name: "t2", NumThreads: 2, Counts: Counts{4, 5, 6, 7, 8, 9, 0, 0}},
 				}},
 			},
 		},
